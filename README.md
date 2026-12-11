@@ -1,10 +1,10 @@
 # har-harvest
 
-[![CI](https://github.com/kayal-cyber/har-harvest/actions/workflows/ci.yml/badge.svg)](https://github.com/kayal-cyber/har-harvest/actions/workflows/ci.yml)
+[![CI](https://github.com/kayal-cyber/har-harvest-api-inventory/actions/workflows/ci.yml/badge.svg)](https://github.com/kayal-cyber/har-harvest-api-inventory/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Made by KAYAL](https://img.shields.io/badge/made%20by-KAYAL-0b7285)](https://github.com/kayal-cyber)
-[![GitHub stars](https://img.shields.io/github/stars/kayal-cyber/har-harvest?style=social)](https://github.com/kayal-cyber/har-harvest)
+[![GitHub stars](https://img.shields.io/github/stars/kayal-cyber/har-harvest-api-inventory?style=social)](https://github.com/kayal-cyber/har-harvest-api-inventory)
 
 > Turn a HAR capture into a deduplicated API inventory, a short findings
 > list, and an OpenAPI 3.0 skeleton. Secret values never reach the output.
@@ -53,14 +53,14 @@ every output format, and can diff a retest capture against a baseline.
 With [pipx](https://pipx.pypa.io/) (recommended for CLI tools):
 
 ```bash
-pipx install git+https://github.com/kayal-cyber/har-harvest
+pipx install git+https://github.com/kayal-cyber/har-harvest-api-inventory
 ```
 
 Or from a clone:
 
 ```bash
-git clone https://github.com/kayal-cyber/har-harvest
-cd har-harvest
+git clone https://github.com/kayal-cyber/har-harvest-api-inventory
+cd har-harvest-api-inventory
 pip install .
 ```
 
@@ -243,6 +243,6 @@ MIT — see [LICENSE](LICENSE).
 
 ---
 
-If har-harvest helped you, please give it a star on GitHub to support the project: https://github.com/kayal-cyber/har-harvest
+If har-harvest helped you, please give it a star on GitHub to support the project: https://github.com/kayal-cyber/har-harvest-api-inventory
 
 Made by [KAYAL](https://github.com/kayal-cyber)

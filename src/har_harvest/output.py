@@ -546,7 +546,7 @@ def sarif_payload(findings: list[Finding], *, version: str = "") -> dict:
     )
     driver: dict = {
         "name": "har-harvest",
-        "informationUri": "https://github.com/kayal-cyber/har-harvest",
+        "informationUri": "https://github.com/kayal-cyber/har-harvest-api-inventory",
     }
     if version:
         driver["version"] = version

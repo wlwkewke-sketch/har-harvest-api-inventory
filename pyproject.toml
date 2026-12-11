@@ -20,8 +20,8 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/kayal-cyber/har-harvest"
-Repository = "https://github.com/kayal-cyber/har-harvest"
+Homepage = "https://github.com/kayal-cyber/har-harvest-api-inventory"
+Repository = "https://github.com/kayal-cyber/har-harvest-api-inventory"
 
 [project.scripts]
 har-harvest = "har_harvest.cli:main"
