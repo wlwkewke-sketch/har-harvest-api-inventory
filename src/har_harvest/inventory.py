@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from urllib.parse import parse_qsl
 
+from har_harvest import _safe_json as safe_json
 from har_harvest.findings import FindingAccumulator, is_session_cookie, secret_param_tier
 from har_harvest.har import HarDocument, ParsedEntry, header_values
 from har_harvest.templating import TemplatedPath, templatize_paths
@@ -363,7 +364,7 @@ def _observe_body(op: Operation, entry: ParsedEntry) -> None:
 
     if mime == "application/json" and text.strip():
         try:
-            parsed = json.loads(text)
+            parsed = safe_json.loads(text)
         except (json.JSONDecodeError, RecursionError):
             op.body_kinds["unparseable"] += 1
             return

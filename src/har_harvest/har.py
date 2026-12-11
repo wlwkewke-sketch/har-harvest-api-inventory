@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlparse
 
+from har_harvest import _safe_json as safe_json
+
 
 class HarFormatError(ValueError):
     """The input is not a recognisable HAR document at all."""
@@ -473,7 +475,7 @@ def load_har_file(path: str | Path) -> HarDocument:
     except UnicodeDecodeError as exc:
         raise HarFormatError(f"invalid encoding (expected UTF-8): {exc}") from exc
     try:
-        data = json.loads(text)
+        data = safe_json.loads(text)
     except json.JSONDecodeError as exc:
         raise HarFormatError(f"invalid JSON: {exc}") from exc
     except RecursionError as exc:
