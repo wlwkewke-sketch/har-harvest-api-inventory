@@ -66,6 +66,15 @@ def test_invalid_json_exits_2(capsys, tmp_path):
     assert "invalid JSON" in err
 
 
+def test_overlong_integer_is_invalid_json_not_a_crash(capsys, tmp_path):
+    # json raises a bare ValueError for integers over sys.get_int_max_str_digits().
+    bad = tmp_path / "bad.har"
+    bad.write_text('{"log": {"entries": [], "n": ' + "1" * 5000 + "}}", encoding="utf-8")
+    code, _out, err = run(capsys, str(bad))
+    assert code == 2
+    assert "invalid JSON" in err
+
+
 def test_non_har_json_exits_2(capsys, tmp_path):
     bad = tmp_path / "bad.har"
     bad.write_text('{"hello": "world"}', encoding="utf-8")
