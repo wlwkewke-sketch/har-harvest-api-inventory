@@ -16,7 +16,7 @@ from urllib.parse import parse_qsl
 
 from har_harvest import _safe_json as safe_json
 from har_harvest.findings import FindingAccumulator, is_session_cookie, secret_param_tier
-from har_harvest.har import HarDocument, ParsedEntry, header_values
+from har_harvest.har import HarDocument, ParsedEntry, _safe_str, header_values
 from har_harvest.templating import TemplatedPath, templatize_paths
 
 MAX_BODY_PARSE_CHARS = 2_000_000
@@ -80,8 +80,11 @@ class TypeAgg:
             for key, item in value.items():
                 if not isinstance(key, str):
                     continue
-                self.field_counts[key] += 1
-                child = self.fields.setdefault(key, TypeAgg())
+                # A JSON escape can put a lone surrogate in a field name;
+                # retained schema keys must stay encodable as UTF-8.
+                safe_key = _safe_str(key)
+                self.field_counts[safe_key] += 1
+                child = self.fields.setdefault(safe_key, TypeAgg())
                 child.observe(item, depth + 1)
         elif isinstance(value, list):
             if self.items is None:
@@ -381,6 +384,7 @@ def _observe_body(op: Operation, entry: ParsedEntry) -> None:
         agg.objects_seen += 1
         seen_names: set[str] = set()
         for name, value in form_pairs:
+            name = _safe_str(name)
             if name in seen_names:
                 continue
             seen_names.add(name)

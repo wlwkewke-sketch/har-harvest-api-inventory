@@ -265,7 +265,7 @@ def _write_file(path_text: str, content: str) -> None:
     path = Path(path_text)
     if path.parent and str(path.parent) not in {"", "."}:
         path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", errors="replace") as handle:
+    with path.open("w", encoding="utf-8", errors="replace", newline="\n") as handle:
         handle.write(content)
 
 

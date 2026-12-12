@@ -19,6 +19,7 @@ from har_harvest.har import load_har_file, parse_entry
 from har_harvest.inventory import build_inventory, classify_auth
 from har_harvest.openapi import build_openapi
 from har_harvest.output import format_csv, format_markdown
+from har_harvest.scope import Scope, extract_host
 from har_harvest.templating import templatize_paths
 
 _METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
@@ -167,6 +168,54 @@ def test_surrogate_characters_do_not_crash_cli(tmp_path, capsys):
     assert code == 0
     assert "Traceback" not in out
     out.encode("utf-8")  # raises if a lone surrogate survived
+
+
+def test_scope_invalid_ipv6_url_target_is_out_of_scope_not_a_crash():
+    scope = Scope(["example.com"])
+    assert extract_host("http://[invalid/x") == ""
+    assert scope.is_in_scope("http://[invalid/x") is False
+    with pytest.raises(ValueError, match="Invalid scope entry"):
+        Scope(["http://[invalid/x"])
+
+
+@pytest.mark.parametrize("flag", ["--host", "--exclude-host"])
+@pytest.mark.parametrize("value", ["http://[invalid/x", "http://[invalid/123"])
+def test_cli_invalid_ipv6_scope_exits_2_without_traceback(
+    capsys, sample_har, flag, value
+):
+    # Scope() raises plain ValueError here; main() must catch it as a
+    # usage error (exit 2, one error line) rather than leaking it.
+    code = main([str(sample_har), flag, value])
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert captured.err.startswith("error:")
+    assert "Invalid scope entry" in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_scope_file_invalid_utf8_is_invalid_entry_not_decode_error(tmp_path):
+    path = tmp_path / "scope.txt"
+    path.write_bytes(b"\xffbad\n")
+    try:
+        Scope.from_file(path)
+    except ValueError as exc:
+        assert not isinstance(exc, UnicodeDecodeError)
+    else:
+        raise AssertionError("invalid scope file was accepted")
+
+
+def test_json_body_surrogate_field_name_is_sanitised():
+    body = '{"' + chr(92) + 'ud800key": 1, "ok": 2}'
+    entry = har_entry(
+        method="POST",
+        url="https://api.example.invalid/v1/x",
+        post_data={"mimeType": "application/json", "text": body},
+    )
+    inventory = inventory_from_entries([entry])
+    schema = inventory.operations[0].body_by_mime["application/json"].to_schema()
+    assert set(schema["properties"]) == {"ok", "\ufffdkey"}
+    json.dumps(schema, ensure_ascii=False).encode("utf-8")
 
 
 def test_literal_braces_in_path_are_encoded():

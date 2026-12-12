@@ -10,3 +10,4 @@ dist/
 htmlcov/
 *.log
 .DS_Store
+.hypothesis/

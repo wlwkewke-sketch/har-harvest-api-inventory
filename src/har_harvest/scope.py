@@ -59,7 +59,11 @@ def extract_host(target: str) -> str:
     if not text:
         return ""
     if "://" in text:
-        return normalize_host(urlparse(text).hostname or "")
+        try:
+            hostname = urlparse(text).hostname
+        except ValueError:
+            return ""
+        return normalize_host(hostname or "")
     candidate = text.split("/")[0].split("?")[0].split("#")[0]
     candidate = candidate.rsplit("@", 1)[-1]
     if candidate.startswith("["):
@@ -130,7 +134,7 @@ class Scope:
     def from_file(cls, path: str | Path) -> Scope:
         """Build a scope from a scope file (one entry per line)."""
         scope_path = Path(path)
-        lines = scope_path.read_text(encoding="utf-8").splitlines()
+        lines = scope_path.read_text(encoding="utf-8", errors="replace").splitlines()
         return cls.from_lines(lines, source=str(scope_path))
 
     # -- inspection ---------------------------------------------------------

@@ -103,7 +103,11 @@ def test_auxiliary_files_written(capsys, sample_har, tmp_path):
     assert rows[0][0] == "method"
     assert any("/v1/users/{userId}" in row for row in rows)
 
-    for text in (openapi_path.read_text(encoding="utf-8"), markdown, csv_path.read_text()):
+    for text in (
+        openapi_path.read_text(encoding="utf-8"),
+        markdown,
+        csv_path.read_text(encoding="utf-8"),
+    ):
         assert_no_secrets(text)
 
 
