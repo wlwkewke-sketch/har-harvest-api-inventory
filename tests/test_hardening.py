@@ -18,7 +18,7 @@ from har_harvest.findings import secret_param_tier
 from har_harvest.har import load_har_file, parse_entry
 from har_harvest.inventory import build_inventory, classify_auth
 from har_harvest.openapi import build_openapi
-from har_harvest.output import format_csv, format_markdown
+from har_harvest.output import format_csv, format_markdown, render_human
 from har_harvest.scope import Scope, extract_host
 from har_harvest.templating import templatize_paths
 
@@ -194,6 +194,27 @@ def test_cli_invalid_ipv6_scope_exits_2_without_traceback(
     assert "Traceback" not in captured.err
 
 
+@pytest.mark.parametrize(
+    "value",
+    ["https://api.example.invalid/123", "api.example.invalid/123"],
+)
+def test_scope_url_with_numeric_path_tail_is_a_host_entry(value):
+    scope = Scope([value])
+    assert scope.entries == ("api.example.invalid",)
+    assert scope.is_in_scope("api.example.invalid") is True
+    assert scope.is_in_scope("other.example.invalid") is False
+
+
+def test_scope_cidr_entries_still_parse_as_networks():
+    scope = Scope(["192.0.2.0/24"])
+    assert scope.is_in_scope("192.0.2.5") is True
+    assert scope.is_in_scope("192.0.3.5") is False
+    with pytest.raises(ValueError, match="Invalid scope entry"):
+        Scope(["192.0.2.0/33"])
+    with pytest.raises(ValueError, match="Invalid scope entry"):
+        Scope(["999.0.2.0/24"])
+
+
 def test_scope_file_invalid_utf8_is_invalid_entry_not_decode_error(tmp_path):
     path = tmp_path / "scope.txt"
     path.write_bytes(b"\xffbad\n")
@@ -221,6 +242,50 @@ def test_json_body_surrogate_field_name_is_sanitised():
 def test_literal_braces_in_path_are_encoded():
     parsed, _ = parse_entry(har_entry(url="https://api.example.invalid/v1/a%7Bb%7D"))
     assert parsed.path == "/v1/a%7Bb%7D"
+
+
+def test_jsessionid_path_matrix_value_never_reaches_output(capsys, tmp_path):
+    token = "FAKEJSESSIONIDVALUE0123456789ABCDEF"
+    inventory = inventory_from_entries(
+        [
+            har_entry(
+                url=f"https://api.example.invalid/app/page;jsessionid={token}/home"
+            ),
+            har_entry(url="https://api.example.invalid/app/page;tab=1/home"),
+        ]
+    )
+    paths = sorted(op.path for op in inventory.operations)
+    assert paths == ["/app/page;jsessionid=redacted/home", "/app/page;tab=1/home"]
+    assert token not in str(paths)
+    assert token not in json.dumps(build_openapi(inventory))
+    assert token not in format_csv(inventory.operation_dicts())
+    assert token not in format_markdown(
+        inventory.operation_dicts(),
+        inventory.findings,
+        totals=inventory.totals,
+        skipped_reasons={},
+        inputs=[{"file": "x.har", "entries": 2, "parsed": 2, "skipped": 0, "filtered": 0}],
+    )
+    path = tmp_path / "jsessionid.har"
+    path.write_text(
+        json.dumps(
+            {
+                "log": {
+                    "entries": [
+                        har_entry(
+                            url=f"https://api.example.invalid/app/page;jsessionid={token}/home"
+                        )
+                    ]
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    code = main([str(path)])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert token not in out
+    assert "/app/page;jsessionid=redacted/home" in out
 
 
 # -- token parameters ---------------------------------------------------------
@@ -497,6 +562,29 @@ def test_openapi_merged_hosts_union_request_body():
     assert "required" not in schema
 
 
+def test_text_json_body_fields_are_parsed_like_application_json():
+    inventory = inventory_from_entries(
+        [
+            har_entry(
+                method="POST",
+                url="https://api.example.invalid/v1/x",
+                post_data={"mimeType": "text/json", "text": '{"name": "x", "count": 1}'},
+            )
+        ]
+    )
+    op = inventory.operations[0]
+    schema = op.body_by_mime["application/json"].to_schema()
+    assert schema["properties"] == {
+        "count": {"type": "integer"},
+        "name": {"type": "string"},
+    }
+    assert set(schema["required"]) == {"count", "name"}
+    spec = build_openapi(inventory)
+    content = spec["paths"]["/v1/x"]["post"]["requestBody"]["content"]
+    assert set(content) == {"application/json"}
+    assert set(content["application/json"]["schema"]["properties"]) == {"count", "name"}
+
+
 def test_response_mime_parameters_are_normalised():
     inventory = inventory_from_entries(
         [har_entry(response_mime="application/json; charset=utf-8")]
@@ -536,6 +624,58 @@ def test_csv_formula_leading_method_is_neutralised():
     inventory = inventory_from_entries([har_entry(method="+GET")])
     rows = list(csv.reader(io.StringIO(format_csv(inventory.operation_dicts()))))
     assert rows[1][0] == "'+GET"
+
+
+@pytest.mark.parametrize("name", [" =2+5+cmd", "\t=2+5+cmd"])
+def test_csv_formula_after_leading_whitespace_is_neutralised(name):
+    inventory = inventory_from_entries(
+        [har_entry(query=[{"name": name, "value": "x"}])]
+    )
+    rows = list(csv.reader(io.StringIO(format_csv(inventory.operation_dicts()))))
+    header = rows[0]
+    assert rows[1][header.index("query_parameters")] == "' =2+5+cmd"
+
+
+def test_control_characters_in_retained_names_stay_out_of_text_outputs():
+    token_name = "access\x1b_token"
+    value = "Ab3dEf7hIjKlMnOpQrStUvWxYz0123456789"
+    inventory = inventory_from_entries(
+        [
+            har_entry(
+                url="https://api.example.invalid/v1/x?access%1b_token=" + value,
+                query=[{"name": token_name, "value": value}],
+            ),
+            har_entry(
+                url="https://api.example.invalid/v1/ping",
+                response_headers=[
+                    {"name": "Set-Cookie", "value": "sess\x1bion_id=fake; Path=/"}
+                ],
+            ),
+        ]
+    )
+    table = render_human(
+        inventory.operation_dicts(),
+        inventory.findings,
+        totals=inventory.totals,
+        hosts=inventory.hosts,
+        skipped_reasons=inventory.skipped_reasons,
+        inputs=[
+            {"file": "x.har", "entries": 2, "parsed": 2, "skipped": 0, "filtered": 0}
+        ],
+    )
+    markdown = format_markdown(
+        inventory.operation_dicts(),
+        inventory.findings,
+        totals=inventory.totals,
+        skipped_reasons=inventory.skipped_reasons,
+        inputs=[
+            {"file": "x.har", "entries": 2, "parsed": 2, "skipped": 0, "filtered": 0}
+        ],
+    )
+    csv_text = format_csv(inventory.operation_dicts())
+    for text in (table, markdown, csv_text):
+        assert "\x1b" not in text
+    assert value not in table + markdown + csv_text
 
 
 # -- CLI filters ------------------------------------------------------------------------

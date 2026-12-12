@@ -51,6 +51,44 @@ def test_secret_param_tiers(name, tier):
 @pytest.mark.parametrize(
     "name",
     [
+        "sid",
+        "signature",
+        "X-Amz-Signature",
+        "privatekey",
+        "Authorization",
+        "apiSecret",
+        "api_secret",
+        "apisecret",
+        "secretapi",
+    ],
+)
+def test_secret_param_tier_a_for_quality_names(name):
+    assert secret_param_tier(name) == "A"
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["sid", "signature", "X-Amz-Signature", "privatekey", "Authorization", "apiSecret"],
+)
+def test_quality_token_names_with_long_value_are_high(name):
+    value = "Ab3dEf7hIjKlMnOpQrStUvWxYz0123456789"
+    inventory = inventory_from_entries(
+        [
+            har_entry(
+                url=f"https://api.example.invalid/v1/x?{name}={value}",
+                query=[{"name": name, "value": value}],
+            )
+        ]
+    )
+    [finding] = finding_by_id(inventory, "TOKEN_IN_URL")
+    assert finding.severity == "HIGH"
+    assert finding.evidence["parameter"] == name
+    assert value not in str(finding.evidence)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
         "monkey",
         "keyboard",
         "tokenize",

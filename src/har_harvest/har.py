@@ -147,11 +147,38 @@ def _decode_segment(segment: str) -> str:
     return "".join(out)
 
 
+def _redact_path_matrix_params(path: str) -> str:
+    """Drop credential values from ``;name=value`` path matrix parameters.
+
+    A ``;jsessionid=...`` segment rides in the one URL part that is printed
+    verbatim, so its value is replaced before the path reaches any output.
+    Non-credential matrix parameters are left alone. The import is local:
+    findings imports this module for ParsedEntry.
+    """
+    if ";" not in path:
+        return path
+    from har_harvest.findings import secret_param_tier
+
+    segments: list[str] = []
+    for segment in path.split("/"):
+        if ";" not in segment:
+            segments.append(segment)
+            continue
+        pieces = segment.split(";")
+        for index in range(1, len(pieces)):
+            name, eq, value = pieces[index].partition("=")
+            if eq and value and secret_param_tier(name) is not None:
+                pieces[index] = f"{name}=redacted"
+        segments.append(";".join(pieces))
+    return "/".join(segments)
+
+
 def _decode_path(raw_path: str) -> str:
     """Percent-decode each segment without letting %2F become a separator."""
     if not raw_path:
         return "/"
-    return "/".join(_decode_segment(segment) for segment in raw_path.split("/"))
+    decoded = "/".join(_decode_segment(segment) for segment in raw_path.split("/"))
+    return _redact_path_matrix_params(decoded)
 
 
 def split_set_cookie(value: str) -> list[str]:

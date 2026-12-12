@@ -344,7 +344,7 @@ def _normalize_mime(mime: str | None) -> str | None:
     if not mime:
         return None
     base = mime.split(";", 1)[0].strip().lower()
-    if base == "application/json" or base.endswith("+json"):
+    if base in {"application/json", "text/json"} or base.endswith("+json"):
         return "application/json"
     return base or None
 
@@ -397,7 +397,10 @@ def _observe_body(op: Operation, entry: ParsedEntry) -> None:
     agg.types["string"] += 1
 
 
-def build_inventory(documents: list[HarDocument]) -> Inventory:
+def build_inventory(
+    documents: list[HarDocument],
+    shared_template_documents: list[HarDocument] | None = None,
+) -> Inventory:
     entries: list[ParsedEntry] = []
     skipped: Counter = Counter()
     total_entries = 0
@@ -413,6 +416,13 @@ def build_inventory(documents: list[HarDocument]) -> Inventory:
     paths_by_host: dict[str, list[str]] = {}
     for entry in entries:
         paths_by_host.setdefault(entry.host, []).append(entry.path)
+    if shared_template_documents:
+        # A compare run pools both captures for slug cardinality, so a
+        # slot crossing the three-value threshold between baseline and
+        # retest does not rename the operation in the diff.
+        for document in shared_template_documents:
+            for entry in document.entries:
+                paths_by_host.setdefault(entry.host, []).append(entry.path)
     for host_name, host_paths in paths_by_host.items():
         for concrete, templated_path in templatize_paths(host_paths).items():
             templates[(host_name, concrete)] = templated_path

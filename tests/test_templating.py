@@ -18,6 +18,15 @@ def test_numeric_with_extension_keeps_extension():
     assert template_one("/v1/files/123.json") == "/v1/files/{fileId}.json"
 
 
+def test_long_hex_with_extension_keeps_extension():
+    path = "/v1/files/64f1a2b3c4d5e6f708192a3b.json"
+    assert template_one(path) == "/v1/files/{fileId}.json"
+
+
+def test_numeric_with_multiple_extensions_keeps_them():
+    assert template_one("/v1/files/123.tar.gz") == "/v1/files/{fileId}.tar.gz"
+
+
 def test_nested_ids_get_distinct_names():
     result = templatize_paths(["/v1/users/42/orders/7", "/v1/users/9/orders/3"])
     assert result["/v1/users/42/orders/7"].template == "/v1/users/{userId}/orders/{orderId}"

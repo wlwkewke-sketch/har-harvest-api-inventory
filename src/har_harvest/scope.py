@@ -200,16 +200,32 @@ class Scope:
             return
         if "/" in text and text.rsplit("/", 1)[1].isdigit():
             # CIDR-shaped entry (``192.0.2.0/24``). A slash followed by
-            # anything else is a URL or host/path, handled below.
+            # anything else is a URL or host/path, handled below, and so
+            # is a numeric path tail on a URL or hostname
+            # (``https://api.example.invalid/123``): only an IP literal
+            # before the slash makes this a network entry.
+            prefix = text.rsplit("/", 1)[0]
             try:
-                network = ipaddress.ip_network(text, strict=False)
-            except ValueError as exc:
-                raise ValueError(
-                    f"Invalid scope entry {text!r} in {source}: {exc}"
-                ) from exc
-            self._networks.append(network)
-            self._entries.append(str(network))
-            return
+                ipaddress.ip_address(prefix)
+            except ValueError:
+                # A dotted all-numeric prefix is a mistyped IPv4 network
+                # (``999.0.2.0/24``), not a hostname with a numeric path
+                # tail, so it still goes through network parsing (and
+                # its error) instead of becoming a host entry.
+                digits = prefix.replace(".", "")
+                prefix_is_ip = "." in prefix and digits.isdigit()
+            else:
+                prefix_is_ip = True
+            if prefix_is_ip:
+                try:
+                    network = ipaddress.ip_network(text, strict=False)
+                except ValueError as exc:
+                    raise ValueError(
+                        f"Invalid scope entry {text!r} in {source}: {exc}"
+                    ) from exc
+                self._networks.append(network)
+                self._entries.append(str(network))
+                return
         if text.startswith("*."):
             suffix = extract_host(text[2:])
             if "*" in suffix or not suffix or not _is_valid_hostname(suffix):

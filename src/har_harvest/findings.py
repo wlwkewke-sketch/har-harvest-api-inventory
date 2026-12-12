@@ -39,6 +39,12 @@ _TIER_A_JOINED = frozenset(
         "aspnetsessionid",
         "jwt",
         "sessiontoken",
+        "sid",
+        "signature",
+        "privatekey",
+        "authorization",
+        "apisecret",
+        "secretapi",
     }
 )
 _TIER_A_SEGMENTS = frozenset(
@@ -128,7 +134,11 @@ def secret_param_tier(name: str) -> str | None:
     if "password" in segments or "passwd" in segments:
         # password_hint is a hint answer, not the credential itself.
         return None if "hint" in segments else "A"
-    if "secret" in segments and ("access" in segments or "client" in segments):
+    if "secret" in segments and (
+        "access" in segments or "client" in segments or "api" in segments
+    ):
+        return "A"
+    if segments[-1] == "signature":
         return "A"
     if any(segment in _TIER_A_SEGMENTS for segment in segments) and (
         "token" in segments

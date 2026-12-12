@@ -3,7 +3,7 @@ import io
 import json
 
 import pytest
-from conftest import PLANTED_SECRETS
+from conftest import PLANTED_SECRETS, har_entry
 
 from har_harvest.cli import main
 
@@ -141,6 +141,35 @@ def test_diff_mode_json(capsys, sample_har, second_har):
     assert ("GET", "/v1/admin/audit-log") in added
     assert ("GET", "/v1/legacy") in removed
     assert diff["unchanged"] == 2
+
+
+def test_compare_slug_templating_is_shared_between_captures(capsys, tmp_path):
+    def write_har(name, slugs):
+        path = tmp_path / name
+        entries = [
+            har_entry(url=f"https://api.example.invalid/v1/posts/{slug}") for slug in slugs
+        ]
+        path.write_text(json.dumps({"log": {"entries": entries}}), encoding="utf-8")
+        return path
+
+    baseline = write_har("slugbase.har", ["hello-world"])
+    current = write_har(
+        "slugcur.har", ["hello-world", "second-post", "third-post"]
+    )
+    code, out, _err = run(
+        capsys, str(current), "--compare", str(baseline), "--json"
+    )
+    assert code == 0
+    payload = json.loads(out)
+    assert payload["diff"]["added"] == []
+    assert payload["diff"]["removed"] == []
+    assert payload["diff"]["unchanged"] == 1
+    assert [op["path"] for op in payload["operations"]] == ["/v1/posts/{postId}"]
+
+    code, _out, _err = run(
+        capsys, str(current), "--compare", str(baseline), "--fail-on-diff"
+    )
+    assert code == 0
 
 
 def test_fail_on_diff_without_findings(capsys, sample_har, second_har):

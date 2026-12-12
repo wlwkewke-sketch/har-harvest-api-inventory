@@ -1,7 +1,7 @@
 """Concrete path -> templated path clustering.
 
-Shape-based first: numeric, UUID, long-hex, and numeric/UUID-with-extension
-segments become parameters in any position. A second pass templates
+Shape-based first: numeric, UUID, long-hex, and those shapes with a file
+extension become parameters in any position. A second pass templates
 slug-like segments only when at least three distinct values appear in the
 same structural slot, which keeps one-off words (and literals such as
 ``me``) intact. Slugs template in the final segment, or in a middle
@@ -18,11 +18,12 @@ _UUID = re.compile(
 )
 _NUMERIC = re.compile(r"^\d+$")
 _HEX = re.compile(r"^[0-9a-fA-F]+$")
-_NUMERIC_EXT = re.compile(r"^(\d+)(\.[A-Za-z][A-Za-z0-9]{0,9})$")
+_NUMERIC_EXT = re.compile(r"^(\d+)((?:\.[A-Za-z][A-Za-z0-9]{0,9})+)$")
 _UUID_EXT = re.compile(
     r"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"
     r"(\.[A-Za-z][A-Za-z0-9]{0,9})$"
 )
+_HEX_EXT = re.compile(r"^([0-9a-fA-F]{16,})(\.[A-Za-z][A-Za-z0-9]{0,9})$")
 _VERSION_SEGMENT = re.compile(r"^v\d+$", re.IGNORECASE)
 
 # Literal segments that commonly sit next to real IDs and must stay literal
@@ -71,6 +72,9 @@ def _shape_kind(segment: str) -> tuple[str, str] | None:
     match = _NUMERIC_EXT.match(segment)
     if match:
         return "numeric", match.group(2)
+    match = _HEX_EXT.match(segment)
+    if match and any(c.isdigit() for c in match.group(1)):
+        return "hex", match.group(2)
     if _UUID.match(segment):
         return "uuid", ""
     if _NUMERIC.match(segment):

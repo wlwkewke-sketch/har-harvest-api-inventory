@@ -303,12 +303,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     _filter_hosts(documents, include=include_scope, exclude=exclude_scope)
     _filter_hosts(baseline_documents, include=include_scope, exclude=exclude_scope)
 
-    inventory = build_inventory(documents)
+    inventory = build_inventory(
+        documents,
+        shared_template_documents=baseline_documents if args.compare else None,
+    )
     operation_dicts = inventory.operation_dicts()
 
     diff: dict | None = None
     if args.compare:
-        baseline = build_inventory(baseline_documents)
+        baseline = build_inventory(
+            baseline_documents, shared_template_documents=documents
+        )
         baseline_ops = {_op_key(op): op for op in baseline.operation_dicts()}
         current_ops = {_op_key(op): op for op in operation_dicts}
         added = [current_ops[key] for key in sorted(set(current_ops) - set(baseline_ops))]

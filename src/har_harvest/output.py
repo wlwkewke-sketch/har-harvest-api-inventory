@@ -34,8 +34,14 @@ def _cell(value: object) -> str:
     return _one_line(value)
 
 
+def _control_spaces(text: str) -> str:
+    return "".join(
+        " " if ord(char) < 32 or ord(char) == 127 else char for char in text
+    )
+
+
 def _one_line(value: object) -> str:
-    return str(value).replace("\r", " ").replace("\n", " ").replace("\t", " ")
+    return _control_spaces(str(value))
 
 
 def format_table(headers: Sequence[str], rows: Sequence[Sequence[object]]) -> str:
@@ -275,10 +281,12 @@ def _evidence_text(evidence: dict) -> str:
 
 
 def _csv_safe(value: object) -> str:
-    text = str(value)
+    text = _control_spaces(str(value))
     # A cell starting with =, +, - or @ is read as a formula by
     # spreadsheets; HAR fields are attacker-controlled text here.
-    if text[:1] in {"=", "+", "-", "@"}:
+    # Spreadsheets skip leading spaces, so judge the first significant
+    # character, not the first byte.
+    if text.lstrip(" ")[:1] in {"=", "+", "-", "@"}:
         return "'" + text
     return text
 
@@ -329,7 +337,7 @@ def format_csv(operations: list[dict]) -> str:
 
 def _md_escape(text: object) -> str:
     escaped = str(text).replace("|", "\\|").replace("`", "\\`")
-    return escaped.replace("\r", " ").replace("\n", " ").replace("\t", " ")
+    return _control_spaces(escaped)
 
 
 def format_markdown(
